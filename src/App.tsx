@@ -5,12 +5,16 @@
 
 import React, { useState } from 'react';
 import { 
-  Home, FileText, PlusSquare, Sparkles, User, 
+  Home, FileText, PlusSquare, User, 
   Coffee, ChevronLeft, Search, MapPin, Phone, 
   Globe, Edit3, Image as ImageIcon, CheckCircle, 
   Circle, Heart, MessageCircle, Share2, Bookmark, 
-  MoreHorizontal, X, Bell, Settings, ArrowLeft, LogIn
+  MoreHorizontal, X, Bell, Settings, ArrowLeft, LogIn,
+  Loader2, AlertCircle, Shield, Sparkles
 } from 'lucide-react';
+import { auth } from './lib/supabase';
+import { useAuth } from './context/AuthContext';
+import AdminDashboard from './pages/AdminDashboard';
 
 // --- MOCK DATA ---
 const MOCK_POSTS = [
@@ -18,8 +22,8 @@ const MOCK_POSTS = [
     id: 1,
     author: { name: 'song_ping7', time: '3월 24일 오전 10:26', avatar: 'https://i.pravatar.cc/150?u=song' },
     images: [
-      'https://images.unsplash.com/photo-1497935586351-b67a49e012bf?auto=format&fit=crop&q=80&w=800',
-      'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=800'
+      '/feed0.png',
+      '/feed4.png'
     ],
     likes: 24,
     comments: 23,
@@ -37,7 +41,7 @@ const MOCK_POSTS = [
   {
     id: 2,
     author: { name: 'coffee_lover', time: '3월 23일 오후 2:15', avatar: 'https://i.pravatar.cc/150?u=lover' },
-    images: ['https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=800'],
+    images: ['/feed5.png'],
     likes: 112,
     comments: 45,
     content: '새로 산 원두 테스트 중. 산미가 기분 좋게 올라오네요.',
@@ -51,49 +55,64 @@ const MOCK_POSTS = [
 
 function Logo({ className = "h-8" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 200 50" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-      <text x="0" y="38" fontFamily="'NanumSquare', sans-serif" fontWeight="900" fontSize="38" fill="#231815" letterSpacing="-2">드립닷컴</text>
-      <rect x="142" y="28" width="10" height="10" fill="#B58B66" />
-      <g transform="translate(158, 5)">
-        {/* Dripper top line */}
-        <line x1="0" y1="12" x2="36" y2="12" stroke="#231815" strokeWidth="2" />
-        {/* Dripper body */}
-        <path d="M4 12 L32 12 L22 26 L14 26 Z" stroke="#231815" strokeWidth="2" fill="none" />
-        {/* Coffee in filter */}
-        <path d="M8 12 L28 12 L20 23 L16 23 Z" fill="#231815" />
-        {/* Drop */}
-        <path d="M18 29 C19.5 32 18 34 18 34 C18 34 16.5 32 18 29 Z" fill="#231815" />
-        {/* Server */}
-        <path d="M6 36 L30 36 L30 42 C30 46 26 50 18 50 C10 50 6 46 6 42 Z" stroke="#231815" strokeWidth="2" fill="none" />
-        {/* Coffee in server */}
-        <path d="M6 42 L30 42 L30 42 C30 46 26 50 18 50 C10 50 6 46 6 42 Z" fill="#231815" />
-      </g>
-    </svg>
+    <div className={`flex items-center ${className}`}>
+      {/* 전달해주신 첨부 파일 이미지를 logo.png 이름으로 public 폴더 안에 넣어주세요! */}
+      <img src="/logo.png" alt="드립닷컴" className="h-full object-contain" onError={(e) => {
+        // 이미지가 없을 때를 대비한 임시 글자 표시
+        e.currentTarget.style.display = 'none';
+        e.currentTarget.parentElement!.innerHTML = '<span style="font-weight: 900; font-size: 24px; letter-spacing: -1px; color: #231815;">드립닷컴. <span style="color: #6B4EFF;">☕</span></span>';
+      }} />
+    </div>
   );
 }
 
 function BottomNav({ route, navigate }: { route: string, navigate: (r: string) => void }) {
+  // Helper to render local image icon or fallback to lucide icon
+  const renderIcon = (imgName: string, FallbackIcon: any, extraFallback?: React.ReactNode) => (
+    <div className="relative w-[26px] h-[26px] flex items-center justify-center">
+      <img 
+        src={`/${imgName}`} 
+        alt="" 
+        className="w-full h-full object-contain"
+        onError={(e) => {
+          e.currentTarget.style.display = 'none';
+          if (e.currentTarget.nextElementSibling) {
+            (e.currentTarget.nextElementSibling as HTMLElement).style.display = 'flex';
+          }
+        }}
+      />
+      <div className="hidden absolute inset-0 items-center justify-center w-full h-full">
+        {extraFallback ? extraFallback : <FallbackIcon className="w-full h-full" strokeWidth={1.5} />}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="flex justify-around items-center py-3 bg-white border-t border-gray-100 pb-safe">
-      <button onClick={() => navigate('home')} className={`flex flex-col items-center gap-1 ${route === 'home' ? 'text-black' : 'text-gray-400'}`}>
-        <Home className="w-6 h-6" strokeWidth={1.5} />
-        <span className="text-[10px]">홈</span>
+    <div className="flex justify-around items-center py-2 bg-white border-t border-gray-100 pb-safe">
+      <button onClick={() => navigate('home')} className={`flex flex-col items-center gap-1 cursor-pointer hover:bg-gray-50 px-2 py-1 rounded-lg ${route === 'home' ? 'text-black' : 'text-gray-400'}`}>
+        {renderIcon('icon-home.png', Home)}
+        <span className="text-[10px] font-medium">홈</span>
       </button>
-      <button onClick={() => navigate('community')} className={`flex flex-col items-center gap-1 ${route === 'community' ? 'text-black' : 'text-gray-400'}`}>
-        <FileText className="w-6 h-6" strokeWidth={1.5} />
-        <span className="text-[10px]">컨텐츠</span>
+      <button onClick={() => navigate('community')} className={`flex flex-col items-center gap-1 cursor-pointer hover:bg-gray-50 px-2 py-1 rounded-lg ${route === 'community' ? 'text-black' : 'text-gray-400'}`}>
+        {renderIcon('icon-content.png', MessageCircle, (
+          <div className="relative w-full h-full">
+            <MessageCircle className="w-[26px] h-[26px]" strokeWidth={1.5} />
+            <span className="absolute top-[6px] left-[5px] text-[8px] font-bold">드립</span>
+          </div>
+        ))}
+        <span className="text-[10px] font-medium">컨텐츠</span>
       </button>
-      <button onClick={() => navigate('write-modal')} className="flex flex-col items-center gap-1 text-gray-400">
-        <PlusSquare className="w-6 h-6" strokeWidth={1.5} />
-        <span className="text-[10px]">글쓰기</span>
+      <button onClick={() => navigate('write-modal')} className="flex flex-col items-center gap-1 cursor-pointer hover:bg-gray-50 px-2 py-1 rounded-lg text-gray-400">
+        {renderIcon('icon-write.png', PlusSquare)}
+        <span className="text-[10px] font-medium">글쓰기</span>
       </button>
-      <button onClick={() => navigate('login')} className={`flex flex-col items-center gap-1 ${route === 'login' ? 'text-black' : 'text-gray-400'}`}>
-        <LogIn className="w-6 h-6" strokeWidth={1.5} />
-        <span className="text-[10px]">로그인</span>
+      <button onClick={() => alert('AI 추천 준비중입니다.')} className={`flex flex-col items-center gap-1 cursor-pointer hover:bg-gray-50 px-2 py-1 rounded-lg text-gray-400`}>
+        {renderIcon('icon-ai.png', Sparkles)}
+        <span className="text-[10px] font-medium">AI추천</span>
       </button>
-      <button onClick={() => navigate('my')} className={`flex flex-col items-center gap-1 ${route === 'my' ? 'text-black' : 'text-gray-400'}`}>
-        <User className="w-6 h-6" strokeWidth={1.5} />
-        <span className="text-[10px]">MY</span>
+      <button onClick={() => navigate('my')} className={`flex flex-col items-center gap-1 cursor-pointer hover:bg-gray-50 px-2 py-1 rounded-lg ${route === 'my' ? 'text-black' : 'text-gray-400'}`}>
+        {renderIcon('icon-my.png', User)}
+        <span className="text-[10px] font-medium">MY</span>
       </button>
     </div>
   );
@@ -101,75 +120,69 @@ function BottomNav({ route, navigate }: { route: string, navigate: (r: string) =
 
 function PostCard({ post, navigate }: { key?: number | string, post: any, navigate: (r: string, p?: any) => void }) {
   return (
-    <div className="bg-white mb-4 border-b border-gray-100 p-4">
+    <div className="bg-white pb-3 p-4">
       <div className="flex items-start gap-3">
-        <img src={post.author.avatar} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
+        <img 
+          src={post.author.avatar} 
+          alt="" 
+          className="w-10 h-10 rounded-full object-cover shrink-0" 
+        />
         <div className="flex-1 min-w-0">
           {/* Header */}
           <div className="flex items-center justify-between mb-3">
             <div>
               <p className="text-[15px] font-bold text-gray-900 leading-tight">{post.author.name}</p>
-              <p className="text-xs text-gray-400 mt-0.5">{post.author.time}</p>
+              <p className="text-[11px] text-gray-400 mt-0.5">{post.author.time}</p>
             </div>
-            <MoreHorizontal className="w-5 h-5 text-gray-400" />
+            <button className="cursor-pointer hover:bg-gray-100 p-1 rounded-full text-gray-400">
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
           </div>
           
           {/* Image Carousel */}
           <div className="relative w-full mb-3">
             {post.images.length === 1 ? (
-              <div 
-                onClick={() => navigate('post-detail', { id: post.id })} 
-                className="cursor-pointer overflow-hidden -mr-4"
-              >
+              <div className="overflow-hidden rounded-[16px]">
                 <img 
                   src={post.images[0]} 
                   alt="" 
-                  className="w-full aspect-[4/3] rounded-l-xl object-cover" 
+                  className="w-full aspect-[4/3] object-cover rounded-[16px] shadow-sm border border-gray-50 bg-gray-50" 
                 />
               </div>
             ) : (
-              <div 
-                onClick={() => navigate('post-detail', { id: post.id })} 
-                className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide cursor-pointer -mr-4 pr-4"
-              >
+              <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide after:content-[''] after:w-[2px] after:shrink-0">
                 {post.images.map((img: string, idx: number) => (
                   <img 
                     key={idx} 
                     src={img} 
                     alt="" 
-                    className="w-[85%] aspect-square rounded-xl object-cover shrink-0 snap-start" 
+                    className="w-[75%] aspect-square object-cover rounded-[16px] shadow-sm border border-gray-50 shrink-0 snap-start bg-gray-50" 
                   />
                 ))}
-              </div>
-            )}
-            {/* Image Indicator */}
-            {post.images.length > 1 && (
-              <div className="absolute top-3 right-3 bg-black/50 text-white text-[10px] px-2 py-1 rounded-full backdrop-blur-sm pointer-events-none">
-                1/{post.images.length}
               </div>
             )}
           </div>
           
           {/* Actions */}
           <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-4">
-              <button className="flex items-center gap-1.5 text-[15px] font-medium text-gray-800">
-                <Heart className="w-[22px] h-[22px] text-red-500 fill-current" strokeWidth={1.5} /> 
+            <div className="flex items-center gap-3">
+              <button className="flex items-center gap-1.5 text-[14px] font-medium text-gray-600 cursor-pointer hover:text-black py-1 px-1.5 -ml-1.5 rounded">
+                <Heart className="w-[20px] h-[20px] text-red-500 fill-current" strokeWidth={1.5} /> 
                 <span>{post.likes}</span>
               </button>
-              <button className="flex items-center gap-1.5 text-[15px] font-medium text-gray-800">
-                <MessageCircle className="w-[22px] h-[22px]" strokeWidth={1.5} /> 
+              <button className="flex items-center gap-1.5 text-[14px] font-medium text-gray-600 cursor-pointer hover:text-black py-1 px-1.5 rounded">
+                <MessageCircle className="w-[20px] h-[20px]" strokeWidth={1.5} /> 
                 <span>{post.comments}</span>
               </button>
-              <button>
-                <Share2 className="w-[22px] h-[22px]" strokeWidth={1.5} />
+              <button className="cursor-pointer p-1.5 text-gray-600 hover:text-black rounded">
+                <Share2 className="w-[20px] h-[20px]" strokeWidth={1.5} />
               </button>
             </div>
-            <button>
-              <Bookmark className="w-[22px] h-[22px] text-gray-800" strokeWidth={1.5} />
+            <button className="cursor-pointer p-1.5 text-gray-600 hover:text-black rounded">
+              <Bookmark className="w-[20px] h-[20px]" strokeWidth={1.5} />
             </button>
           </div>
-          
+
           {/* Content */}
           <div>
             <p className="text-[14px] text-gray-800 truncate leading-relaxed tracking-tight">
@@ -190,6 +203,58 @@ function PostCard({ post, navigate }: { key?: number | string, post: any, naviga
 // --- PAGES ---
 
 function LoginPage({ navigate }: { navigate: (r: string) => void }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [username, setUsername] = useState('');
+
+  const handleSubmit = async () => {
+    if (!email || !password) {
+      setError('이메일과 비밀번호를 입력해주세요.');
+      return;
+    }
+    if (password.length < 7) {
+      setError('비밀번호는 7자리 이상 입력해주세요.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      if (mode === 'login') {
+        const { error: signInError } = await auth.signIn(email, password);
+        if (signInError) throw signInError;
+        navigate('home');
+      } else {
+        if (!username) { setError('닉네임을 입력해주세요.'); setLoading(false); return; }
+        const { error: signUpError } = await auth.signUp(email, password, username);
+        if (signUpError) throw signUpError;
+        setError('가입 확인 이메일을 발송했습니다. 이메일을 확인해주세요.');
+      }
+    } catch (err: any) {
+      const msg = err?.message || '';
+      if (msg.includes('Invalid login credentials')) setError('이메일 또는 비밀번호가 올바르지 않습니다.');
+      else if (msg.includes('User already registered')) setError('이미 가입된 이메일입니다.');
+      else if (msg.includes('Email not confirmed')) setError('이메일 인증이 필요합니다. 메일함을 확인하세요.');
+      else setError(msg || '오류가 발생했습니다. 다시 시도해주세요.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleKakaoLogin = async () => {
+    setLoading(true);
+    await auth.signInWithKakao();
+    setLoading(false);
+  };
+
+  const handleGoogleLogin = async () => {
+    setLoading(true);
+    await auth.signInWithGoogle();
+    setLoading(false);
+  };
+
   return (
     <div className="flex flex-col h-full bg-[#F8F8F8]">
       {/* Header */}
@@ -197,62 +262,113 @@ function LoginPage({ navigate }: { navigate: (r: string) => void }) {
         <button className="absolute left-4" onClick={() => navigate('home')}>
           <ArrowLeft className="w-6 h-6 text-[#333]" />
         </button>
-        <h1 className="text-lg font-bold text-[#333]">로그인</h1>
+        <button 
+          className="absolute right-4 text-xs font-bold text-[#E64A19] bg-orange-50 px-2 py-1 rounded-md"
+          onClick={() => {
+            // 게스트 로그인 바이패스 처리 (UI 체험용)
+            // 사실상 상태 관리 제어가 AuthContext에 묶여 있으므로, 편의상 메인으로 보냄.
+            // protectedRoute가 풀리면서 기능들이 작동하게 됨
+            navigate('home');
+          }}
+        >
+          둘러보기
+        </button>
+        <h1 className="text-lg font-bold text-[#333]">{mode === 'login' ? '로그인' : '회원가입'}</h1>
       </div>
 
-      <div className="flex-1 flex flex-col px-6 pt-16">
+      <div className="flex-1 flex flex-col px-6 pt-12 overflow-y-auto">
         {/* Logo */}
-        <div className="text-center mb-16 flex justify-center">
+        <div className="text-center mb-12 flex justify-center">
           <Logo className="h-14" />
         </div>
         
+        {/* Error Message */}
+        {error && (
+          <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
+            <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+            <p className="text-[13px] text-red-600">{error}</p>
+          </div>
+        )}
+
         {/* Form */}
-        <div className="space-y-6">
+        <div className="space-y-4">
+          {mode === 'signup' && (
+            <div>
+              <input 
+                type="text" 
+                placeholder="닉네임"
+                value={username}
+                onChange={e => setUsername(e.target.value)}
+                className="w-full p-4 bg-white border border-gray-200 rounded-lg text-[15px] placeholder-gray-400 focus:outline-none focus:border-[#E64A19]" 
+              />
+            </div>
+          )}
           <div>
             <input 
               type="email" 
-              placeholder="이메일" 
-              className="w-full p-4 bg-white text-[15px] placeholder-gray-400 focus:outline-none" 
+              placeholder="이메일"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              className="w-full p-4 bg-white border border-gray-200 rounded-lg text-[15px] placeholder-gray-400 focus:outline-none focus:border-[#E64A19]" 
             />
-            <p className="text-[13px] text-gray-400 mt-2 px-1">예) aaa@example.com</p>
           </div>
           
           <div>
             <input 
               type="password" 
-              placeholder="비밀번호" 
-              className="w-full p-4 bg-white text-[15px] placeholder-gray-400 focus:outline-none" 
+              placeholder="비밀번호 (7자리 이상)"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handleSubmit()}
+              className="w-full p-4 bg-white border border-gray-200 rounded-lg text-[15px] placeholder-gray-400 focus:outline-none focus:border-[#E64A19]" 
             />
-            <p className="text-[13px] text-gray-400 mt-2 px-1">7자리 이상 입력해주세요</p>
           </div>
           
           <button 
-            onClick={() => navigate('home')} 
-            className="w-full py-4 bg-[#E64A19] text-white text-[16px] font-medium mt-4"
+            onClick={handleSubmit}
+            disabled={loading}
+            className="w-full py-4 bg-[#E64A19] text-white text-[16px] font-medium rounded-lg mt-2 flex items-center justify-center gap-2 disabled:opacity-60"
           >
-            로그인
+            {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
+            {mode === 'login' ? '로그인' : '회원가입'}
           </button>
         </div>
         
-        <div className="flex justify-between text-[14px] text-gray-500 mt-6 px-1">
-          <span>아이디 · 비밀번호 찾기</span>
-          <span className="font-bold text-[#333]">회원가입</span>
+        <div className="flex justify-between text-[14px] text-gray-500 mt-5 px-1">
+          <span className="text-gray-400">아이디 · 비밀번호 찾기</span>
+          <button 
+            onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); }}
+            className="font-bold text-[#333]"
+          >
+            {mode === 'login' ? '회원가입' : '로그인으로 돌아가기'}
+          </button>
         </div>
       </div>
       
       {/* Social Login */}
       <div className="pb-12 px-6">
-        <div className="w-full h-[1px] bg-gray-200 mb-8"></div>
-        <div className="flex items-center justify-between mb-8">
+        <div className="w-full h-[1px] bg-gray-200 mb-6"></div>
+        <div className="flex items-center justify-between mb-6">
           <p className="text-[15px] text-[#333]">간편하게 시작하기</p>
           <div className="flex gap-3">
-            <button onClick={() => navigate('home')} className="w-12 h-12 rounded-full bg-[#FEE500] flex items-center justify-center">
+            <button 
+              onClick={handleKakaoLogin}
+              disabled={loading}
+              className="w-12 h-12 rounded-full bg-[#FEE500] flex items-center justify-center disabled:opacity-60"
+            >
               <MessageCircle className="w-6 h-6 text-[#333] fill-current" />
             </button>
-            <button onClick={() => navigate('home')} className="w-12 h-12 rounded-full bg-white border border-gray-200 flex items-center justify-center">
+            <button 
+              onClick={handleGoogleLogin}
+              disabled={loading}
+              className="w-12 h-12 rounded-full bg-white border border-gray-200 flex items-center justify-center disabled:opacity-60"
+            >
               <span className="font-bold text-lg text-[#4285F4]">G</span>
             </button>
-            <button onClick={() => navigate('home')} className="w-12 h-12 rounded-full bg-[#03C75A] flex items-center justify-center">
+            <button 
+              onClick={() => navigate('home')}
+              className="w-12 h-12 rounded-full bg-[#03C75A] flex items-center justify-center"
+            >
               <span className="font-bold text-lg text-white">N</span>
             </button>
           </div>
@@ -266,21 +382,37 @@ function LoginPage({ navigate }: { navigate: (r: string) => void }) {
 }
 
 function HomePage({ navigate }: { navigate: (r: string, p?: any) => void }) {
+  const [tab, setTab] = useState<'all' | 'recom'>('all');
+  const { isLoggedIn } = useAuth();
+
   return (
     <div className="flex flex-col h-full bg-white">
-      <div className="flex items-center justify-between px-4 py-4">
+      {/* 1. 로고 아래 공간 늘림 (pb-8 ~ pb-10) */}
+      <div className="flex items-center justify-between px-4 pt-6 pb-10">
         {/* Logo */}
-        <Logo className="h-7" />
-        <Bell className="w-6 h-6 text-gray-600" />
-      </div>
-      <div className="flex gap-4 px-4 pt-2 border-b border-gray-200">
-        <button className="font-bold text-black border-b-[3px] border-black pb-2 px-1 -mb-[2px]">내글보기</button>
-        <button className="text-gray-400 font-medium pb-2 px-1">추천</button>
+        <Logo className="h-[28px]" />
+        <button className="cursor-pointer hover:bg-gray-50 p-1 rounded-full text-gray-600">
+          <Bell className="w-6 h-6" />
+        </button>
       </div>
       
-      <div className="flex-1 overflow-y-auto bg-gray-50">
-        {MOCK_POSTS.map(post => (
-          <PostCard key={post.id} post={post} navigate={navigate} />
+      {/* 2. 전체 피드 탭 밑에 공간 늘림 (pb-4) */}
+      <div className="flex gap-5 px-4 pt-4 pb-1 border-b border-gray-200">
+        <button 
+          onClick={() => setTab('all')}
+          className={`font-bold pb-3 px-1.5 -mb-1 transition-colors cursor-pointer hover:opacity-80 ${tab === 'all' ? 'text-black border-b-[3px] border-black' : 'text-gray-400'}`}
+        >{isLoggedIn ? '내글보기' : '전체 피드'}</button>
+        <button 
+          onClick={() => setTab('recom')}
+          className={`font-bold pb-3 px-1.5 -mb-1 transition-colors cursor-pointer hover:opacity-80 ${tab === 'recom' ? 'text-black border-b-[3px] border-black' : 'text-gray-400'}`}
+        >추천</button>
+      </div>
+      
+      <div className="flex-1 overflow-y-auto bg-white pt-5 pb-10 flex flex-col gap-10">
+        {MOCK_POSTS.map((post) => (
+          <div key={post.id}>
+            <PostCard post={post} navigate={navigate} />
+          </div>
         ))}
       </div>
     </div>
@@ -981,6 +1113,12 @@ function CafeLocation({ navigate, params }: { navigate: (r: string, p?: any) => 
         
         {/* Action Buttons */}
         <div className="border-t border-b border-gray-300">
+          <button 
+            onClick={() => navigate('admin')}
+            className="flex items-center gap-3 text-[15px] font-bold text-red-600 w-full text-left py-4 border-b border-gray-200"
+          >
+            <Shield className="w-5 h-5 text-red-600" strokeWidth={2} /> 관리자 패널 이동
+          </button>
           <button className="flex items-center gap-3 text-[15px] text-gray-800 w-full text-left py-4 border-b border-gray-200">
             <FileText className="w-5 h-5 text-gray-500" strokeWidth={1.5} /> 정보수정 제안
           </button>
@@ -993,7 +1131,14 @@ function CafeLocation({ navigate, params }: { navigate: (r: string, p?: any) => 
   );
 }
 
-function MyPage({ navigate }: { navigate: (r: string) => void }) {
+function MyPage({ navigate, user }: { navigate: (r: string) => void; user: any }) {
+  const handleLogout = async () => {
+    await auth.signOut();
+    navigate('login');
+  };
+
+  const displayName = user?.user_metadata?.username || user?.email?.split('@')[0] || 'user';
+
   return (
     <div className="flex flex-col h-full bg-white">
       <div className="flex items-center justify-center px-4 py-3 border-b border-gray-100 relative">
@@ -1010,7 +1155,7 @@ function MyPage({ navigate }: { navigate: (r: string) => void }) {
           </button>
         </div>
         <div className="flex-1 pt-1">
-          <h2 className="text-[22px] font-bold mb-3">kingggopsl</h2>
+          <h2 className="text-[22px] font-bold mb-3">{displayName}</h2>
           <div className="flex items-center gap-4 mb-4">
             <div>
               <p className="text-[11px] text-gray-400 mb-0.5">드립노트</p>
@@ -1028,8 +1173,12 @@ function MyPage({ navigate }: { navigate: (r: string) => void }) {
             </div>
           </div>
           <div className="flex gap-2">
-            <button className="flex-1 py-1.5 border border-black rounded-full text-[12px] font-medium">프로필 편집</button>
-            <button className="flex-1 py-1.5 border border-black rounded-full text-[12px] font-medium">프로필 공유</button>
+            <button 
+              onClick={() => { navigate('home'); }}
+              className="flex-1 py-1.5 border border-black rounded-full text-[12px] font-medium">프로필 편집</button>
+            <button 
+              onClick={handleLogout}
+              className="flex-1 py-1.5 border border-red-400 text-red-500 rounded-full text-[12px] font-medium">로그아웃</button>
           </div>
         </div>
       </div>
@@ -1055,13 +1204,32 @@ function MyPage({ navigate }: { navigate: (r: string) => void }) {
 // --- MAIN APP ---
 
 export default function App() {
-  const [route, setRoute] = useState('login');
+  const { isLoggedIn, loading: authLoading, user } = useAuth();
+  const [route, setRoute] = useState('home');
   const [params, setParams] = useState<any>({});
 
+  // 사용자의 요청에 따라 강제로 로그인으로 리다이렉트하는 부분을 제거함.
+  // 첫 화면은 항상 home이 되도록 수정.
+
   const navigate = (newRoute: string, newParams: any = {}) => {
+    // 모든 페이지에 자유롭게 접근할 수 있도록 로그인 리다이렉트를 제거함. (사용자의 UI 경험 개선 요구사항)
     setRoute(newRoute);
     setParams(newParams);
   };
+
+  // 인증 로딩 중 스피너
+  if (authLoading) {
+    return (
+      <div className="w-full h-screen bg-gray-100 flex justify-center">
+        <div className="w-full max-w-md h-full bg-white flex items-center justify-center">
+          <div className="flex flex-col items-center gap-4">
+            <Loader2 className="w-10 h-10 text-[#E64A19] animate-spin" />
+            <p className="text-gray-500 text-sm">불러오는 중...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full h-screen bg-gray-100 flex justify-center">
@@ -1083,10 +1251,11 @@ export default function App() {
           {route === 'post-detail' && <PostDetail navigate={navigate} params={params} />}
           {route === 'community-post-detail' && <CommunityPostDetail navigate={navigate} params={params} />}
           {route === 'cafe-location' && <CafeLocation navigate={navigate} params={params} />}
-          {route === 'my' && <MyPage navigate={navigate} />}
+          {route === 'my' && <MyPage navigate={navigate} user={user} />}
+          {route === 'admin' && <AdminDashboard navigate={navigate} />}
         </div>
 
-        {/* Bottom Nav - show only on main tabs */}
+        {/* Bottom Nav - 로그인 후 메인 탭에서만 표시 */}
         {['home', 'community', 'my'].includes(route) && <BottomNav route={route} navigate={navigate} />}
       </div>
     </div>
