@@ -1,56 +1,43 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-
-interface AuthContextType {
-  user: User | null;
-  session: Session | null;
-  loading: boolean;
-  isLoggedIn: boolean;
-}
-
-const AuthContext = createContext<AuthContextType>({
-  user: null,
-  session: null,
-  loading: true,
-  isLoggedIn: false,
-});
-
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+const AuthContext = createContext<any>({ user: null, loading: true });
+export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-
   useEffect(() => {
-    // 초기 세션 확인
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
+    const authTimeout = setTimeout(() => {
+      if (loading) {
+        console.warn('Auth loading timed out, falling back to guest mode.');
+        setLoading(false);
+      }
+    }, 3000);
+
+    supabase.auth.getSession().then(({ data: { session }, error }) => {
+      clearTimeout(authTimeout);
+      if (error) {
+        console.error('Supabase getSession error:', error);
+      }
       setUser(session?.user ?? null);
+      setLoading(false);
+    }).catch(err => {
+      clearTimeout(authTimeout);
+      console.error('Catch-all auth error:', err);
       setLoading(false);
     });
 
-    // 인증 상태 변화 구독
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
-      }
-    );
-
-    return () => subscription.unsubscribe();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setLoading(false);
+    });
+    return () => {
+      clearTimeout(authTimeout);
+      subscription.unsubscribe();
+    };
   }, []);
-
   return (
-    <AuthContext.Provider value={{
-      user,
-      session,
-      loading,
-      isLoggedIn: !!user,
-    }}>
+    <AuthContext.Provider value={{ user, loading, isLoggedIn: !!user, signOut: () => supabase.auth.signOut() }}>
       {children}
     </AuthContext.Provider>
   );
-}
-
+};
 export const useAuth = () => useContext(AuthContext);

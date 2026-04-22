@@ -1,132 +1,126 @@
 import React, { useEffect, useState } from 'react';
-import { Shield, ChevronLeft, Users, FileText, CheckCircle, Search, Power } from 'lucide-react';
+import { 
+  Users, FileText, ChevronLeft, Power, 
+  Trash2, Search, RefreshCcw, ShieldCheck,
+  MessageCircle
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
-export default function AdminDashboard({ navigate }: { navigate: (route: string) => void }) {
-  const [stats, setStats] = useState({ users: 0, posts: 0, community: 0 });
-  const [users, setUsers] = useState<any[]>([]);
+export default function AdminDashboard({ navigate }: { navigate: (r: string) => void }) {
+  const [activeTab, setActiveTab] = useState<'users' | 'posts' | 'community'>('users');
   const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<any[]>([]);
 
-  useEffect(() => {
-    fetchAdminData();
-  }, []);
-
-  const fetchAdminData = async () => {
+  const fetchData = async () => {
     setLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
-      
-      const token = session.access_token;
-      
-      const headers = {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      };
-
-      // API 호출 - 통계
-      const statsRes = await fetch('http://127.0.0.1:5050/api/admin/stats', { headers });
-      if (statsRes.ok) {
-        const statsData = await statsRes.json();
-        setStats(statsData);
+      let res;
+      if (activeTab === 'users') {
+        res = await supabase.from('users_profile').select('*').order('created_at', { ascending: false });
+      } else if (activeTab === 'posts') {
+        res = await supabase.from('posts').select('*').order('created_at', { ascending: false });
+      } else {
+        res = await supabase.from('community_posts').select('*').order('created_at', { ascending: false });
       }
-
-      // API 호출 - 사용자 목록
-      const usersRes = await fetch('http://127.0.0.1:5050/api/admin/users', { headers });
-      if (usersRes.ok) {
-        const usersData = await usersRes.json();
-        setUsers(usersData.data || []);
-      }
-    } catch (error) {
-      console.error('Failed to fetch admin data:', error);
+      
+      if (res.error) throw res.error;
+      setData(res.data || []);
+    } catch (err) {
+      console.error('Data fetch error:', err);
     } finally {
       setLoading(false);
     }
   };
 
+  const handleDelete = async (id: string) => {
+    if (!confirm('정말로 삭제하시겠습니까?')) return;
+    try {
+      const table = activeTab === 'users' ? 'users_profile' : activeTab === 'posts' ? 'posts' : 'community_posts';
+      const { error } = await supabase.from(table).delete().eq('id', id);
+      if (error) throw error;
+      alert('삭제되었습니다.');
+      fetchData();
+    } catch (err) {
+      alert('삭제 실패');
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, [activeTab]);
+
   return (
-    <div className="flex flex-col h-full bg-gray-50 overflow-y-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-4 bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
+    <div className="flex flex-col h-full bg-[#F3F4F6]">
+      <div className="bg-white border-b border-gray-200 px-4 py-4 flex items-center justify-between sticky top-0 z-10">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate('my')} className="p-1 hover:bg-gray-100 rounded-full transition-colors">
-            <ChevronLeft className="w-6 h-6 text-gray-700" />
+          <button onClick={() => navigate('home')} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+            <ChevronLeft className="w-6 h-6 text-gray-600" />
           </button>
           <div className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-red-600" />
-            <h1 className="text-lg font-bold text-gray-900">관리자 대시보드</h1>
+            <ShieldCheck className="w-5 h-5 text-[#E65C3D]" />
+            <h1 className="text-xl font-bold tracking-tight text-gray-900">Admin Dashboard</h1>
           </div>
         </div>
+        <button onClick={fetchData} className="p-2 hover:bg-gray-100 rounded-full text-gray-400">
+          <RefreshCcw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+        </button>
       </div>
 
-      <div className="p-4 space-y-6">
-        {/* 통계 요약표 */}
-        <section>
-          <h2 className="text-[15px] font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <Search className="w-4 h-4 text-gray-500" /> 전체 현황
-          </h2>
-          {loading ? (
-            <div className="grid grid-cols-3 gap-3 animate-pulse">
-              {[1, 2, 3].map(i => <div key={i} className="h-20 bg-gray-200 rounded-xl"></div>)}
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-3">
-              <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center justify-center">
-                <Users className="w-6 h-6 text-blue-500 mb-1" />
-                <span className="text-xl font-black text-gray-900">{stats.users}</span>
-                <span className="text-[11px] text-gray-500 font-medium mt-1">총 사용자</span>
-              </div>
-              <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center justify-center">
-                <FileText className="w-6 h-6 text-orange-500 mb-1" />
-                <span className="text-xl font-black text-gray-900">{stats.posts}</span>
-                <span className="text-[11px] text-gray-500 font-medium mt-1">드립 레시피</span>
-              </div>
-              <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center justify-center">
-                <CheckCircle className="w-6 h-6 text-green-500 mb-1" />
-                <span className="text-xl font-black text-gray-900">{stats.community}</span>
-                <span className="text-[11px] text-gray-500 font-medium mt-1">커뮤니티</span>
-              </div>
-            </div>
-          )}
-        </section>
+      <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
+        <div className="flex bg-gray-200 p-1 rounded-xl">
+          {(['users', 'posts', 'community'] as const).map(tab => (
+            <button 
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`flex-1 py-2.5 text-[14px] font-bold rounded-lg transition-all ${activeTab === tab ? 'bg-white shadow-sm text-black' : 'text-gray-500'}`}
+            >
+              {tab === 'users' ? '사용자' : tab === 'posts' ? '드립노트' : '커뮤니티'}
+            </button>
+          ))}
+        </div>
 
-        {/* 사용자 관리 목록 */}
-        <section>
-          <h2 className="text-[15px] font-bold text-gray-800 mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-gray-500" /> 회원 목록
-            </div>
-            <span className="text-[12px] font-medium text-gray-500 bg-gray-200 px-2 py-0.5 rounded-full">{users.length}</span>
-          </h2>
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden min-h-[400px]">
+          <div className="divide-y divide-gray-100">
             {loading ? (
-              <div className="p-4 space-y-3 animate-pulse">
-                {[1, 2, 3].map(i => <div key={i} className="h-12 bg-gray-100 rounded-lg"></div>)}
+              <div className="h-[400px] flex items-center justify-center flex-col gap-3">
+                <RefreshCcw className="w-8 h-8 text-[#E65C3D] animate-spin" />
+                <p className="text-gray-400 text-sm font-medium">데이터 로딩 중...</p>
               </div>
-            ) : users.length === 0 ? (
-              <div className="p-8 text-center text-sm text-gray-500">회원이 없습니다.</div>
+            ) : data.length === 0 ? (
+              <div className="h-[400px] flex items-center justify-center text-gray-400">데이터가 없습니다.</div>
             ) : (
-              <div className="divide-y divide-gray-100">
-                {users.map((u: any) => (
-                  <div key={u.id} className="p-4 flex items-center justify-between hover:bg-gray-50 transition-colors">
-                    <div className="flex items-center gap-3 overflow-hidden">
+              data.map((item: any) => (
+                <div key={item.id} className="p-4 flex items-center justify-between hover:bg-gray-50 transition-colors">
+                  <div className="flex items-center gap-3 overflow-hidden">
+                    {activeTab === 'users' ? (
                       <img 
-                        src={u.avatar_url || `https://ui-avatars.com/api/?name=${u.username || 'U'}&background=random`} 
-                        alt="avatar" 
+                        src={item.avatar_url || `https://ui-avatars.com/api/?name=${item.username || 'U'}&background=random`} 
                         className="w-10 h-10 rounded-full border border-gray-200 object-cover shrink-0" 
                       />
-                      <div className="truncate">
-                        <div className="font-bold text-[14px] text-gray-900">{u.username || '이름 없음'}</div>
-                        <div className="text-[12px] text-gray-500 truncate" title={u.id}>ID: {u.id.substring(0, 8)}...</div>
+                    ) : (
+                      <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center shrink-0">
+                        {activeTab === 'posts' ? <FileText className="w-5 h-5 text-gray-400" /> : <MessageCircle className="w-5 h-5 text-gray-400" />}
+                      </div>
+                    )}
+                    <div className="truncate flex-1">
+                      <div className="font-bold text-[14px] text-gray-900 truncate">
+                        {activeTab === 'users' ? (item.username || '이름없음') : 
+                         activeTab === 'posts' ? (item.content || '내용없음') : 
+                         (item.title || item.content || '제목없음')}
+                      </div>
+                      <div className="text-[12px] text-gray-500">
+                        {new Date(item.created_at).toLocaleDateString()} • {activeTab === 'users' ? item.email : `ID: ${String(item.id).substring(0, 8)}`}
                       </div>
                     </div>
-                    <button className="shrink-0 ml-3 flex flex-col items-center p-2 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all">
-                      <Power className="w-4 h-4" />
-                      <span className="text-[10px] mt-1 font-medium">관리</span>
-                    </button>
                   </div>
-                ))}
-              </div>
+                  <button 
+                    onClick={() => handleDelete(item.id)}
+                    className="shrink-0 p-2.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </button>
+                </div>
+              ))
             )}
           </div>
         </section>

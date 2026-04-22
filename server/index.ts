@@ -138,7 +138,7 @@ app.get('/api/admin/stats', async (req, res) => {
   }
 });
 
-// ─── Admin: 사용자 목록 ──────────────────────────────
+// ─── Admin: 사용자 관리 ──────────────────────────────
 app.get('/api/admin/users', async (req, res) => {
   try {
     const { data, error } = await supabase
@@ -154,7 +154,18 @@ app.get('/api/admin/users', async (req, res) => {
   }
 });
 
-// ─── Admin: 게시글 목록 ──────────────────────────────
+app.delete('/api/admin/users/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { error } = await supabase.from('profiles').delete().eq('id', id);
+    if (error) throw error;
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── Admin: 게시글 관리 ──────────────────────────────
 app.get('/api/admin/posts', async (req, res) => {
   try {
     const { data, error } = await supabase
@@ -170,7 +181,18 @@ app.get('/api/admin/posts', async (req, res) => {
   }
 });
 
+app.delete('/api/admin/posts/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { error } = await supabase.from('posts').delete().eq('id', id);
+    if (error) throw error;
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.listen(PORT as number, '127.0.0.1', () => {
-  console.log(`\n🚀 Dreep2 API Server running on http://127.0.0.1:${PORT}`);
+  console.log(`\n🚀 Dreep2 Admin API Server running on http://127.0.0.1:${PORT}`);
   console.log(`   Health check: http://127.0.0.1:${PORT}/api/health\n`);
 });
