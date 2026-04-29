@@ -738,7 +738,7 @@ function WriteDripNote({ navigate, selection, setSelection }: { navigate: (r: st
       return;
     }
 
-    const newImgs = newFiles.map(file => URL.createObjectURL(file));
+    const newImgs = newFiles.map((file: any) => URL.createObjectURL(file));
     setImages(prev => [...prev, ...newImgs]);
   };
 
@@ -924,7 +924,7 @@ function WriteCommunity({ navigate }: { navigate: (r: string) => void }) {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
-    const newImgs = Array.from(files).map(file => URL.createObjectURL(file));
+    const newImgs = Array.from(files).map((file: any) => URL.createObjectURL(file));
     setImages(prev => [...prev, ...newImgs]);
   };
 
@@ -1015,7 +1015,7 @@ function WriteCommunity({ navigate }: { navigate: (r: string) => void }) {
   );
 }
 
-function CafeSearch({ navigate, selectedId, setSelection }: { navigate: (r: string) => void, selectedId: string | null, setSelection: (s: any) => void }) {
+function CafeSearch({ navigate, selectedId, setSelection }: { navigate: (r: string, p?: any) => void, selectedId: string | null, setSelection: (s: any) => void }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [cafes, setCafes] = useState<any[]>([]);
   const [showModal, setShowModal] = useState<any>(null);
@@ -1142,7 +1142,7 @@ function CafeSearch({ navigate, selectedId, setSelection }: { navigate: (r: stri
   );
 }
 
-function OriginSelect({ navigate, setSelection }: { navigate: (r: string) => void, setSelection: (s: any) => void }) {
+function OriginSelect({ navigate, selectedOrigins, setSelection }: { navigate: (r: string, p?: any) => void, selectedOrigins?: any, setSelection: (s: any) => void }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   
